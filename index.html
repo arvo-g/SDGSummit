@@ -343,6 +343,15 @@ td{border-bottom:1px solid var(--line);padding:7px 4px}
 .stormoffer{border-color:var(--gold)!important;margin-bottom:12px}
 .modepick{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 2px}
 .modeinfo{margin:2px 0 8px}
+.hud .btn.quit{margin-left:0}
+.modebox{text-align:center}.modebox .modepick{justify-content:center}.modebox .modeinfo{text-shadow:0 2px 4px #000}
+.modeshown{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin:6px 0 10px}
+.modeshown .btn{font-size:.82rem;padding:5px 12px}
+.hud .paren{font-style:normal}
+@media (max-width:430px){.hud{gap:4px;padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}.hud .floor,.hud .paren{display:none}.hud .btn{padding:2px 6px}.hud .chip{padding-left:6px;padding-right:6px}}
+@media (min-width:641px) and (max-width:1000px){.hud .name,.hud .word{display:none}}
+@media (max-width:340px){.hud{gap:4px 3px;padding-left:6px;padding-right:6px;font-size:.72rem}.hud .btn{padding:2px 5px;font-size:.7rem}.hud .chip{display:none}}
+@media (max-height:700px){.foe .intent{position:relative;top:20px;z-index:2}}
 </style>
 </head>
 <body>
@@ -1279,7 +1288,7 @@ const Scene=(()=>{
 /* ---------- ANIMATIONS ---------- */
 let FAST=false; /* true skips all animation delays (used for testing) */
 const calm=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
-const later=(fn,ms)=>FAST?fn():setTimeout(fn,ms);
+const later=(fn,ms)=>{if(FAST)return fn();const run=S;return setTimeout(()=>{if(S===run)fn()},ms)};
 const SHIELD='<path d="M50 6L92 20V54Q88 92 50 108Q12 92 8 54V20Z"/>';
 const SLASH='<path d="M20 20Q80 50 140 140M46 10Q100 40 150 104M10 56Q50 90 112 150"/>';
 function mid(sel){const e=document.querySelector(sel);if(!e)return null;const r=e.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}
@@ -1979,6 +1988,8 @@ const has=k=>S.pol.includes(k);
 /* difficulty, picked on the character screen: hp is extra maximum health, atk scales enemy attacks. Questions are the same in both */
 const MODES={explorer:{n:"Explorer",d:"More health, and enemies hit softer.",hp:25,atk:.75},
  challenger:{n:"Challenger",d:"The full-strength climb.",hp:0,atk:1}};
+let MODE="challenger",KEPT=null; /* the main screen's choice, and the look being built while you go back to change it */
+try{const m=localStorage.getItem("sdgSummit.mode");if(Object.hasOwn(MODES,m))MODE=m}catch(e){}
 const modeOf=()=>MODES[S.hero&&S.hero.mode]||MODES.challenger;
 /* what an enemy attack is really worth: the move scaled by the mode, plus any strength it has built up */
 const atkOf=(mv,b)=>{const d=Math.max(1,Math.round(mv.a*modeOf().atk))+b.str;return b.weak>0?Math.floor(d*.75):d};
@@ -2398,7 +2409,7 @@ function intentHTML(){
 }
 function hud(){
  const z=ZONES[qz()];
- return `<div class="hud"><span class="name">SDG Summit</span><span class="chip" style="--c:${z.c}">SDG ${z.sdg}</span><span class="hp">♥ ${S.hp}/${S.max}</span><span class="gold" aria-label="Gold"><i class="coin"></i>${S.gold}</span><span>${S.b&&S.b.storm?"Bonus":`<span class="word">Floor </span>${Math.min(S.floor+1,12)}/12`}</span><span class="ans">✓ ${S.right}/${S.asked}<span class="word"> answers</span></span>${S.pol.map(k=>`<span class="policy" title="${POL[k][1]}">${POL[k][0]}</span>`).join("")}${sndBtn("btn alt snd")}<button class="btn alt" data-a="deck">Deck (${S.deck.length})</button></div>`;
+ return `<div class="hud"><span class="name">SDG Summit</span><span class="chip" style="--c:${z.c}">SDG ${z.sdg}</span><span class="hp">♥ ${S.hp}/${S.max}</span><span class="gold" aria-label="Gold"><i class="coin"></i>${S.gold}</span><span class="${S.b&&S.b.storm?"":"floor"}">${S.b&&S.b.storm?"Bonus":`<span class="word">Floor </span>${Math.min(S.floor+1,12)}/12`}</span><span class="ans">✓ ${S.right}/${S.asked}<span class="word"> answers</span></span>${S.pol.map(k=>`<span class="policy" title="${POL[k][1]}">${POL[k][0]}</span>`).join("")}${sndBtn("btn alt snd")}<button class="btn alt" data-a="deck">Deck <i class="paren">(</i>${S.deck.length}<i class="paren">)</i></button><button class="btn alt quit" data-a="quit" aria-label="Quit run">Quit<span class="word"> run</span></button></div>`;
 }
 const page=inner=>hud()+`<div class="screen">${inner}</div>`;
 let seen=new WeakSet();
@@ -2431,13 +2442,14 @@ const VIEW={
   <div class="maker">
    <div class="glass cc-card" style="--c:${z.c}"><div class="stage">${hero(c,CTAB==="body"||CTAB==="hair")}</div>
     <div class="cc-info"><div class="cc-name">${esc(c.name)||o.n}</div><span class="chip" style="--c:${z.c}">SDG ${o.sdg} · ${o.n}</span><p class="muted"><b>Perk:</b> ${o.perk}</p>
-    <div class="modepick" role="group" aria-label="Difficulty">${Object.entries(MODES).map(([k,m])=>`<button class="cc-pill" data-a="mode" data-v="${k}" aria-pressed="${(c.mode||"challenger")===k}">${m.n}</button>`).join("")}</div><p class="muted modeinfo">${(MODES[c.mode]||MODES.challenger).d} Same questions in both.</p>
+    <div class="modeshown"><span>Mode: <b>${MODES[MODE].n}</b></span><button class="btn alt" data-a="tomain">Change mode</button></div>
     <div class="row"><button class="btn" data-a="begin">Begin the climb</button><button class="btn alt" data-a="shuffle" style="font-size:.9rem;padding:8px 14px">Surprise me</button></div></div></div>
    <div class="glass cc-opts"><div class="cc-tabs" role="tablist">${Object.entries({job:"Job",body:"Face & body",hair:"Hair",clothes:"Clothes"}).map(([k,n])=>`<button class="cc-tab" role="tab" data-a="tab" data-v="${k}" aria-selected="${CTAB===k}">${n}</button>`).join("")}</div>
     ${panel[CTAB]()}
    </div></div></div>`},
  title:()=>`<div class="screen center" style="align-items:center"><h1 class="logo">SDG<br>Summit</h1>
  <div class="fan" aria-hidden="true">${["sup","evid","act"].map(id=>cardHTML({id,u:0},"","div")).join("")}</div>
+ <div class="modebox"><div class="modepick" role="group" aria-label="Difficulty">${Object.entries(MODES).map(([k,m])=>`<button class="cc-pill" data-a="mode" data-v="${k}" aria-pressed="${MODE===k}">${m.n}</button>`).join("")}</div><p class="modeinfo">${MODES[MODE].d} Same questions in both.</p></div>
  <div class="row center"><button class="btn" data-a="create" style="font-size:1.5rem;padding:14px 42px">Start the climb</button><button class="btn alt" data-a="ach" style="font-size:1.1rem;padding:12px 22px"><span class="tro sm">${TROPHY}</span> Achievements ${Object.keys(A.got).length}/${ACH.length}</button>${sndBtn("btn alt",true)}</div>
  <div class="glass" style="text-align:left"><p>Climb four zones, one for each goal. Build a deck of actions, answer Australian evidence questions to power up your strongest cards, and beat the disease at the top of each zone.</p>
  <div class="row">${ZONES.map(z=>`<span class="chip" style="--c:${z.c}">SDG ${z.sdg} ${z.name}</span>`).join("")}</div>
@@ -2629,7 +2641,7 @@ document.addEventListener("click",ev=>{
  if(a==="storm")return stormStart(0);
  if(a==="summit"){close_();S.b=null;S.screen="won";return render()}
  if(a==="retry"&&S.b&&S.b.storm)return stormRetry();
-if(a==="create"){CREATE=CREATE||DEF();render()}
+if(a==="create"){CREATE=CREATE||KEPT||DEF();render()}
  else if(a==="ach"){SHOWACH=true;render()}
  else if(a==="home"){SHOWACH=false;WIPE=false;render()}
  else if(a==="wipe"){
@@ -2645,8 +2657,14 @@ if(a==="create"){CREATE=CREATE||DEF();render()}
    CREATE[f]=v}}render()}
  else if(a==="shuffle"){const r=a=>rnd(a.length),pk=o=>Object.keys(o)[rnd(Object.keys(o).length)];const fig=pk(FIGS);CREATE={...CREATE,fig,beard:fig==="f"?"none":pk(BEARDS),occ:pk(OCC),skin:r(SKIN),hair:r(HAIR),out:r(OUT),acc:r(ACC),pant:r(PANT),eyes:r(EYES),style:STYLESET[fig][r(STYLESET[fig])],hat:pk(HATS),outfit:pk(OUTFITS),legs:pk(LEGS),build:pk(BUILDS),glasses:pk(GLASSES)};render()}
  else if(a==="tab"){CTAB=t.dataset.v;render()}
- else if(a==="mode"){if(Object.hasOwn(MODES,t.dataset.v)){CREATE.mode=t.dataset.v;render()}}
- else if(a==="begin"){const h=CREATE;CREATE=null;close_();newRun(h)}
+ else if(a==="mode"){if(Object.hasOwn(MODES,t.dataset.v)){MODE=t.dataset.v;try{localStorage.setItem("sdgSummit.mode",MODE)}catch(e){}render()}}
+ else if(a==="tomain"){KEPT=CREATE;CREATE=null;render()}
+ else if(a==="quit"){
+  if(!S||S.screen==="battle"&&S.b.busy)return; /* let the turn finish first */
+  modal(`<h2>Quit this run?</h2><p>This run will be lost. Achievements you have earned are kept.</p><div class="row"><button class="btn" id="go">Keep playing</button><button class="btn alt" id="quit">Quit run</button></div>`);
+  $("go").onclick=close_;$("quit").onclick=()=>{close_();S=null;CREATE=null;KEPT=null;render()};$("go").focus();
+ }
+ else if(a==="begin"){const h={...CREATE,mode:MODE};CREATE=null;KEPT=null;close_();newRun(h)}
  else if(a==="enter")enter(i);
  else if(a==="play"){
   const b=S.b,c=b&&b.hand[i];if(!c||b.busy)return;
