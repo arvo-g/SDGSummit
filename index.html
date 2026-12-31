@@ -352,6 +352,11 @@ td{border-bottom:1px solid var(--line);padding:7px 4px}
 @media (min-width:641px) and (max-width:1000px){.hud .name,.hud .word{display:none}}
 @media (max-width:340px){.hud{gap:4px 3px;padding-left:6px;padding-right:6px;font-size:.72rem}.hud .btn{padding:2px 5px;font-size:.7rem}.hud .chip{display:none}}
 @media (max-height:700px){.foe .intent{position:relative;top:20px;z-index:2}}
+@media (max-width:430px){.shelf{gap:10px;justify-content:center}.shelf .offer{width:calc(50% - 5px);min-width:0}.shelf .offer .itemcard{width:100%;box-sizing:border-box}}
+.spk .slash{stroke:#ff5d5d}
+.btn.sndhome{position:fixed;z-index:5;top:calc(12px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));width:52px;height:52px;border-radius:50%;padding:0;margin:0;display:grid;place-items:center}
+.btn.sndhome .spk{width:30px;height:30px}
+@media (max-width:430px){.btn.sndhome{width:44px;height:44px;top:calc(8px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px))}.btn.sndhome .spk{width:28px;height:28px}}
 </style>
 </head>
 <body>
@@ -1816,7 +1821,9 @@ return {play,stop,duck,volume,wake,effect,render};
 /* ---------- SOUND SWITCH: off until a player turns it on, and remembered in this browser ---------- */
 let SND=false,heard=false,playing=null;
 try{SND=localStorage.getItem("sdgSummit.sound")==="1"}catch(e){}
-const SPEAKER=on=>`<svg class="spk" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="${on?"M16 8.5q3 3.5 0 7M18.5 6q5 6 0 12":"M16 9l6 6M22 9l-6 6"}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+const SPEAKER=on=>`<svg class="spk" viewBox="0 0 24 24" aria-hidden="true">${on
+ ?`<path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5q3 3.5 0 7M18.5 6q5 6 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`
+ :`<path d="M5 8h5l7-6v20l-7-6H5z" fill="currentColor"/><path d="M3.5 3.5l17 17" stroke="#17101c" stroke-width="4.4" stroke-linecap="round"/><path class="slash" d="M3.5 3.5l17 17" stroke-width="2.3" stroke-linecap="round"/>`}</svg>`;
 const sndInner=words=>SPEAKER(SND)+(words?` Sound ${SND?"on":"off"}`:"");
 const sndBtn=(cls,words)=>`<button class="${cls}" data-a="sound" ${words?'data-words="1"':""} aria-pressed="${SND}" aria-label="Sound ${SND?"on":"off"}">${sndInner(words)}</button>`;
 /* what should be playing on this screen */
@@ -2191,7 +2198,7 @@ function advance(){
 }
 function nextFloor(){
  S.path.push([...S.did]);S.did=[];S.floor++;S.reward=null;
- if(S.floor%3===0&&S.floor<12&&Math.random()<STORE_CHANCE)return openShop("map"); /* sometimes a Supply Store appears after a boss */
+ if(S.floor%3===0&&S.floor<12&&(S.floor===6||Math.random()<STORE_CHANCE))return openShop("map"); /* a Supply Store always follows the second boss, and sometimes the others */
  S.screen="map";render();
 }
 function enter(i){
@@ -2228,10 +2235,9 @@ function useItem(i){
 }
 function openShop(back){
  const rp=x=>Math.round(x/5)*5;
- const cards=shuf(Object.keys(CARDS).filter(k=>CARDS[k].t!=="Starter")).slice(0,3).map(id=>({id,price:rp([50,45,65][CARDS[id].cost]+rnd(11))}));
- const items=shuf(Object.keys(ITEMS)).slice(0,3).map(id=>({id,price:ITEMS[id].price}));
- const pk=shuf(Object.keys(POL).filter(k=>!has(k)))[0];
- S.shop={back,cards,items,pol:pk?{k:pk,price:rp(110+rnd(21))}:null,upPrice:45,rmPrice:40+15*S.removed,msg:"Lucky you! A Supply Store has appeared."};
+ const cards=shuf(Object.keys(CARDS).filter(k=>CARDS[k].t!=="Starter")).slice(0,2).map(id=>({id,price:rp([50,45,65][CARDS[id].cost]+rnd(11))}));
+ const items=shuf(Object.keys(ITEMS)).slice(0,2).map(id=>({id,price:ITEMS[id].price}));
+ S.shop={back,cards,items,upPrice:45,rmPrice:40+15*S.removed,msg:"A Supply Store has appeared. Spend your gold."};
  S.screen="shop";render();banner("Supply Store");
 }
 function shopAct(a,i){
@@ -2450,10 +2456,10 @@ const VIEW={
  title:()=>`<div class="screen center" style="align-items:center"><h1 class="logo">SDG<br>Summit</h1>
  <div class="fan" aria-hidden="true">${["sup","evid","act"].map(id=>cardHTML({id,u:0},"","div")).join("")}</div>
  <div class="modebox"><div class="modepick" role="group" aria-label="Difficulty">${Object.entries(MODES).map(([k,m])=>`<button class="cc-pill" data-a="mode" data-v="${k}" aria-pressed="${MODE===k}">${m.n}</button>`).join("")}</div><p class="modeinfo">${MODES[MODE].d} Same questions in both.</p></div>
- <div class="row center"><button class="btn" data-a="create" style="font-size:1.5rem;padding:14px 42px">Start the climb</button><button class="btn alt" data-a="ach" style="font-size:1.1rem;padding:12px 22px"><span class="tro sm">${TROPHY}</span> Achievements ${Object.keys(A.got).length}/${ACH.length}</button>${sndBtn("btn alt",true)}</div>
+ <div class="row center"><button class="btn" data-a="create" style="font-size:1.5rem;padding:14px 42px">Start the climb</button><button class="btn alt" data-a="ach" style="font-size:1.1rem;padding:12px 22px"><span class="tro sm">${TROPHY}</span> Achievements ${Object.keys(A.got).length}/${ACH.length}</button>${sndBtn("btn alt sndhome")}</div>
  <div class="glass" style="text-align:left"><p>Climb four zones, one for each goal. Build a deck of actions, answer Australian evidence questions to power up your strongest cards, and beat the disease at the top of each zone.</p>
  <div class="row">${ZONES.map(z=>`<span class="chip" style="--c:${z.c}">SDG ${z.sdg} ${z.name}</span>`).join("")}</div>
- <h2 style="margin-top:14px">How to play</h2><p>Each turn you have 3 energy. The number on a card is its cost. Your turn ends automatically when you have no card left that you can play. The enemy shows what it will do next, so choose between attacking and blocking. Block soaks damage and clears at the start of your next turn.</p><p><b>Reading a card:</b> red cards attack, blue cards block and purple cards boost you. The number in the corner is the energy it costs.</p>${CARD_KEY}<p><b>Gold:</b> win fights to earn gold, with a bonus for every correct answer. Spend it at the Supply Store, which sometimes appears after you beat a boss, on one-use power-ups, new cards, upgrades, card removal and policies.</p><p><b>The trail:</b> every stop on the map is compulsory and must be played in order. Win a stop to unlock the next one.</p><p><b>Mini-challenges:</b> each goal has two ★ challenges with their own rules. Each climb picks one per level at random.</p><p><b>Health:</b> you recover 6 health after every win. Knowledge stops, power-ups and policies can heal you too.</p><p><b>Achievements</b> are saved in this browser and carry over between climbs. Try to unlock them all.</p><p><b>Weakened</b> attackers deal 25% less. <b>Exposed</b> enemies take 50% more. Cards marked <b>Question</b> are much stronger when you answer correctly. Click or tap a card once to play it. On a touch screen, slide your finger across your cards to read them first.</p></div></div>`,
+ <h2 style="margin-top:14px">How to play</h2><p>Each turn you have 3 energy. The number on a card is its cost. Your turn ends automatically when you have no card left that you can play. The enemy shows what it will do next, so choose between attacking and blocking. Block soaks damage and clears at the start of your next turn.</p><p><b>Reading a card:</b> red cards attack, blue cards block and purple cards boost you. The number in the corner is the energy it costs.</p>${CARD_KEY}<p><b>Gold:</b> win fights to earn gold, with a bonus for every correct answer. Spend it at the Supply Store, which opens after the second boss and sometimes after the others, on one-use power-ups, new cards, card upgrades and card removal.</p><p><b>The trail:</b> every stop on the map is compulsory and must be played in order. Win a stop to unlock the next one.</p><p><b>Mini-challenges:</b> each goal has two ★ challenges with their own rules. Each climb picks one per level at random.</p><p><b>Health:</b> you recover 6 health after every win. Knowledge stops, power-ups and policies can heal you too.</p><p><b>Achievements</b> are saved in this browser and carry over between climbs. Try to unlock them all.</p><p><b>Weakened</b> attackers deal 25% less. <b>Exposed</b> enemies take 50% more. Cards marked <b>Question</b> are much stronger when you answer correctly. Click or tap a card once to play it. On a touch screen, slide your finger across your cards to read them first.</p></div></div>`,
  map:()=>page(`<h2 class="center">${S.map[S.floor].length>1?"Play each stop in order":"Take on the boss"}</h2><p class="muted center" style="margin:-6px 0 0;color:var(--ink);text-shadow:0 2px 4px #000,0 0 8px #000">${S.map[S.floor].length>1?"Follow the trail from the bottom left. Every stop must be played in order, and the next one only opens when you win.":"Win to finish this goal."}</p><div class="trailwrap" id="tw"><div class="pin" id="pin-top">▲ Summit</div>${[3,2,1,0].map(z=>`<section class="zone glass" style="--c:${ZONES[z].c}">${ART.bg(z)}<h3>SDG ${ZONES[z].sdg} · ${ZONES[z].name}</h3>${[2,1,0].map(r=>{const f=z*3+r;return `<div class="floor" data-f="${f}">${S.map[f].map((t,i)=>{const cur=f===S.floor,played=cur?S.did.includes(i):f<S.floor&&S.path[f].includes(i),open=cur&&i===S.did.length;const col=f%3===0?i+1:f%3===1?3-i:1;return `<button style="grid-column:${col};grid-row:1" class="node ${open?"open":played?"done":""}" ${open?`data-a="enter" data-i="${i}"`:"disabled"}>${t==="elite"?"★ "+chNow(z).n:NAMES[t]}</button>`}).join("")}${ART.prop(z,r,S.map[f].length)}</div>`}).join("")}</section>`).join("")}<div class="pin" id="pin-bot">⚑ Start</div><svg id="trail" aria-hidden="true"><defs>${["past","now","future"].map(c=>`<marker id="ar-${c}" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L12 6 0 12 3 6z" class="ar ${c}"/></marker>`).join("")}</defs></svg></div>`),
  battle:()=>{
   const b=S.b,z=ZONES[qz()],e=E[b.key];
@@ -2488,7 +2494,7 @@ const VIEW={
   return page(`<div class="glass center">${AWNING}<h2>Supply Store</h2><p class="shopnote" aria-live="polite">${sh.msg}</p></div>
   <section class="glass"><h3>Power-ups <span class="muted">· one use each · bag ${S.items.length}/3</span></h3><div class="shelf">${sh.items.map((o,i)=>offer(o,`<div class="itemcard">${icon(o.id)}<b>${ITEMS[o.id].n}</b><span>${ITEMS[o.id].txt}</span><em>One use</em></div>`,`data-a="buyitem" data-i="${i}"`)).join("")}</div></section>
   <section class="glass"><h3>Cards for sale</h3><div class="cards big">${sh.cards.map((o,i)=>offer(o,cardHTML({id:o.id,u:0},`data-a="buycard" data-i="${i}"`,"button",o.sold?" no":""),`data-a="buycard" data-i="${i}"`)).join("")}</div></section>
-  <section class="glass"><h3>Upgrades and policies</h3><div class="shelf">${svc({a:"#ffd36b",b:"#a5530a",ic:'<path d="M50 6L22 38h16v26h24V38h16z"/>'},"Upgrade a card","Make one card in your deck stronger.",sh.upPrice,'data-a="upshop"')}${svc({a:"#b98cff",b:"#43257a",ic:'<path d="M18 20h64M30 20l4 40h32l4-40M42 8h16"/>'},"Remove a card","Thin your deck so your best cards appear more often.",sh.rmPrice,'data-a="rmshop"',S.deck.length<=6)}${sh.pol?offer(sh.pol,`<div class="itemcard">${icon(0,{a:"#6ee29a",b:"#1f6a3c",ic:'<path d="M18 62V30l32-22 32 22v32zM40 62V42h20v20"/>'})}<b>${POL[sh.pol.k][0]}</b><span>${POL[sh.pol.k][1]}</span><em>Policy · permanent</em></div>`,'data-a="buypol"'):""}</div></section>
+  <section class="glass"><h3>Upgrade or remove</h3><div class="shelf">${svc({a:"#ffd36b",b:"#a5530a",ic:'<path d="M50 6L22 38h16v26h24V38h16z"/>'},"Upgrade a card","Make one card in your deck stronger.",sh.upPrice,'data-a="upshop"')}${svc({a:"#b98cff",b:"#43257a",ic:'<path d="M18 20h64M30 20l4 40h32l4-40M42 8h16"/>'},"Remove a card","Thin your deck so your best cards appear more often.",sh.rmPrice,'data-a="rmshop"',S.deck.length<=6)}</div></section>
   <div class="row center leavebar"><button class="btn" data-a="leave">Leave store</button></div>`);
  },
  won:()=>`<div class="screen"><h1 class="logo" style="font-size:clamp(2.6rem,10vw,5rem)">Summit reached!</h1>${stormOffer()}<div class="glass"><p>${esc(S.hero.name)||"You"}, the ${OCC[S.hero.occ].n.toLowerCase()}, cleared all four goals on <b>${modeOf().n}</b> mode.</p><table><tbody><tr><td>Questions correct</td><td>${S.right} of ${S.asked}${S.asked?` (${Math.round(S.right/S.asked*100)}%)`:""}</td></tr>${ZONES.map(z=>`<tr><td>SDG ${z.sdg} ${z.name}</td><td>${S.by[z.sdg][0]} of ${S.by[z.sdg][1]}</td></tr>`).join("")}<tr><td>Gold earned</td><td>${S.earned}</td></tr><tr><td>Health left</td><td>${S.hp} of ${S.max}</td></tr><tr><td>Retries</td><td>${S.retries}</td></tr><tr><td>Time</td><td>${S.mins} min</td></tr></tbody></table>${freshHTML()}<h2 style="margin-top:14px">Think about it</h2><p>Which of the four goals do you think your school community could act on first, and what evidence would you use to show it worked?</p><div class="row"><button class="btn" data-a="new">Climb again</button>${sndBtn("btn alt",true)}</div></div></div>`
